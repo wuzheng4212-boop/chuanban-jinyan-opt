@@ -116,20 +116,15 @@ try {
 
 async function start(){
   const firstGeometry=fetch('./surfaces/geometry-00.bin.gz');
-  // Fetch textures concurrently, but show geometry without waiting for them.
-  const texturePack=Promise.all([
-    fetch('./surfaces/textures.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();}),
-    fetch('./surfaces/textures.bin',{priority:'low'}).then(r=>{if(!r.ok)throw Error(r.status);return r.blob();})
-  ]);
-  texturePack.catch(()=>{});
-
   const data=await (await fetch('./surfaces/manifest.json')).json();
+  get('status').textContent='正在解压三维模型…';
   const buffers=await Promise.all(Array.from({length:data.chunks},async (_,i)=>{
     const response=await (i===0?firstGeometry:fetch('./surfaces/geometry-'+String(i).padStart(2,'0')+'.bin.gz'));
     return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   }));
   const renderer=new T.WebGLRenderer({antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+  const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<=768;
+  renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.25:1.7));
   renderer.localClippingEnabled=true;renderer.setClearColor('#eee8dc');
   mount.append(renderer.domElement);
   const scene=new T.Scene();
@@ -189,7 +184,9 @@ async function start(){
   }
   const cache=new Map();
   const maskAll=data.views.reduce((mask,view)=>mask|BigInt(view.mask),0n);
-  function add(id,parent,inherited,parentMask){
+  const buckets=new Map();
+  const tmpChild=new T.Matrix4();
+  function collect(id,parentMatrix,inherited,parentMask){
     const [faces,children]=data.definitions[id];
     for(const row of faces){
       const [material,chunk,offset,count,stride]=row;
@@ -202,16 +199,33 @@ async function start(){
         if(stride>=5)geom.setAttribute('uv',new T.InterleavedBufferAttribute(packed,2,3));
         geom.computeVertexNormals();cache.set(row,geom);
       }
-      const mesh=new T.Mesh(geom,mats[material<0?inherited:material]);mesh.userData.mask=mask;parent.add(mesh);
+      const matIndex=material<0?inherited:material;
+      const key=geom.id+':'+matIndex+':'+mask;
+      let bucket=buckets.get(key);
+      if(!bucket){bucket={geom,matIndex,mask,matrices:[]};buckets.set(key,bucket);}
+      bucket.matrices.push(parentMatrix.clone());
     }
-    for(const [id,matrix,material,visibility] of children){
+    for(const [cid,matrix,material,visibility] of children){
       const mask=parentMask & BigInt(visibility);
       if(!mask)continue;
-      const group=new T.Group();group.matrixAutoUpdate=false;group.matrix.fromArray(matrix);
-      parent.add(group);add(id,group,material<0?inherited:material,mask);
+      tmpChild.fromArray(matrix);
+      const nextMatrix=parentMatrix.clone().multiply(tmpChild);
+      collect(cid,nextMatrix,material<0?inherited:material,mask);
     }
   }
-  add(data.root,root,0,maskAll);
+  collect(data.root,new T.Matrix4(),0,maskAll);
+  for(const {geom,matIndex,mask,matrices} of buckets.values()){
+    if(matrices.length===1){
+      const mesh=new T.Mesh(geom,mats[matIndex]);
+      mesh.matrixAutoUpdate=false;mesh.matrix.copy(matrices[0]);
+      mesh.userData.mask=mask;root.add(mesh);
+    }else{
+      const inst=new T.InstancedMesh(geom,mats[matIndex],matrices.length);
+      for(let i=0;i<matrices.length;i++)inst.setMatrixAt(i,matrices[i]);
+      inst.instanceMatrix.needsUpdate=true;
+      inst.userData.mask=mask;root.add(inst);
+    }
+  }
   const soft=buildSoft();soft.position.z=floor;root.add(soft);
   const exploded=createLayers(root,soft,cut,mats);
   exploded.update(0,false);
@@ -483,7 +497,10 @@ async function start(){
         draw();
       }
     });
-    texturePack.then(loadTextures,()=>loadTextures(null));
+    Promise.all([
+      fetch('./surfaces/textures.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();}),
+      fetch('./surfaces/textures.bin').then(r=>{if(!r.ok)throw Error(r.status);return r.blob();})
+    ]).then(loadTextures,()=>loadTextures(null));
   }));
 }
 

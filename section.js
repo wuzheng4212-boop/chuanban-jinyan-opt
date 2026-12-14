@@ -16,27 +16,38 @@ export function sectionCap(meshes, mask, plane) {
   const level = plane.constant;
   const byGroup = new Map();
   const box = new THREE.Box3();
+  const inst = new THREE.Matrix4();
+  const world = new THREE.Matrix4();
   const vertices = [new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()];
   for (const [mesh,visibility] of meshes) {
     if (!(mask & visibility)) continue;
-    if(!box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld).intersectsPlane(plane)) continue;
     const position = mesh.geometry.getAttribute('position');
-    let edges = byGroup.get(mesh.parent);
-    if (!edges) { edges = []; byGroup.set(mesh.parent, edges); }
-    for (let i=0;i<position.count;i+=3) {
-      vertices[0].fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld).applyQuaternion(toCut);
-      vertices[1].fromBufferAttribute(position,i+1).applyMatrix4(mesh.matrixWorld).applyQuaternion(toCut);
-      vertices[2].fromBufferAttribute(position,i+2).applyMatrix4(mesh.matrixWorld).applyQuaternion(toCut);
-      const points = [];
-      for (let j=0;j<3;j++) {
-        const a=vertices[j], b=vertices[(j+1)%3];
-        if ((a.y >= level) === (b.y >= level)) continue;
-        const t=(level-a.y)/(b.y-a.y);
-        points.push([a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t]);
+    const count = mesh.isInstancedMesh ? mesh.count : 1;
+    for (let idx = 0; idx < count; idx++) {
+      world.copy(mesh.matrixWorld);
+      if (mesh.isInstancedMesh) {
+        mesh.getMatrixAt(idx, inst);
+        world.multiply(inst);
       }
-      if (points.length !== 2 || Math.abs(points[0][0]-points[1][0]) < .001) continue;
-      if (points[0][0] > points[1][0]) points.reverse();
-      edges.push(points);
+      if(!box.copy(mesh.geometry.boundingBox).applyMatrix4(world).intersectsPlane(plane)) continue;
+      const key = mesh.isInstancedMesh ? (mesh.id + ':' + idx) : mesh.parent;
+      let edges = byGroup.get(key);
+      if (!edges) { edges = []; byGroup.set(key, edges); }
+      for (let i=0;i<position.count;i+=3) {
+        vertices[0].fromBufferAttribute(position,i).applyMatrix4(world).applyQuaternion(toCut);
+        vertices[1].fromBufferAttribute(position,i+1).applyMatrix4(world).applyQuaternion(toCut);
+        vertices[2].fromBufferAttribute(position,i+2).applyMatrix4(world).applyQuaternion(toCut);
+        const points = [];
+        for (let j=0;j<3;j++) {
+          const a=vertices[j], b=vertices[(j+1)%3];
+          if ((a.y >= level) === (b.y >= level)) continue;
+          const t=(level-a.y)/(b.y-a.y);
+          points.push([a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t]);
+        }
+        if (points.length !== 2 || Math.abs(points[0][0]-points[1][0]) < .001) continue;
+        if (points[0][0] > points[1][0]) points.reverse();
+        edges.push(points);
+      }
     }
   }
   const triangles = [];

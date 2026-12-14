@@ -13,7 +13,12 @@ export function createLayers(root,soft,cut,sourceMaterials){
   root.traverse(mesh=>{
     if(!mesh.isMesh)return;
     mesh.geometry.computeBoundingBox();
-    box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+    if(mesh.isInstancedMesh){
+      mesh.computeBoundingBox();
+      box.copy(mesh.boundingBox).applyMatrix4(mesh.matrixWorld);
+    } else {
+      box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+    }
     box.getSize(size);box.getCenter(center);
     let parent=mesh.parent, added=false;
     while(parent){if(parent===soft){added=true;break;} parent=parent.parent;}
