@@ -1,0 +1,45 @@
+.tour-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,28%);gap:18px;align-items:start}
+.tour-layout aside{border-top:2px solid #622e22;padding-top:8px;min-width:0}
+#view{height:clamp(390px,69svh,920px)}
+#spaces{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:5px}
+#spaces button{text-align:start;font-size:13px}
+.space-detail{margin:18px 0 12px}
+.space-detail h2{font:600 26px SimSun,serif;margin:0 0 8px}
+.space-detail p{color:#665345;line-height:1.6;margin:0}
+.label{pointer-events:auto;min-height:30px;cursor:pointer;color:#622e22;border-color:#8e6650;border-radius:3px}
+.label:hover,.label:focus-visible{background:#622e22;color:#fff9e5}
+#photo-open{width:100%;display:block;border:0;padding:0;background:#38251e;cursor:zoom-in}
+#photo{width:100%;aspect-ratio:1.7;object-fit:contain;display:block}
+.photo-controls{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ab9382;gap:8px;font-size:12px}
+.photo-controls button{border:0;background:transparent}
+dialog{padding:48px 12px 12px;max-width:96vw;max-height:96vh;background:#261910;color:white;border:0}
+dialog::backdrop{background:#19120ddb}
+dialog img{display:block;max-width:90vw;max-height:80vh;object-fit:contain}
+#photo-close{position:absolute;top:4px;right:8px}
+button:focus-visible{outline:2px solid #9a462a;outline-offset:2px}
+.guide-map{position:relative}
+.camera-list{display:none}
+.guide img{display:block;width:100%}
+.pins{position:absolute;inset:0;pointer-events:none}
+.pins button{position:absolute;pointer-events:auto;min-height:30px;width:30px;padding:0;border-radius:50%;translate:-50% -50%;background:#772e24;color:#fff;font-size:11px;font-weight:700}
+#explode-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+#explode-controls label,#layers{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+#layers label{font-size:12px}
+@media(max-width:780px){.pins{display:none}.camera-list{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:8px}.camera-list button{text-align:start;font-size:12px;padding:4px 6px}}
+@media(max-width:780px){.tour-layout{grid-template-columns:1fr;gap:12px}#view{height:52svh;min-height:330px}#spaces{display:flex;overflow:auto}#spaces button{white-space:nowrap} .space-detail{margin-top:12px}}
+.stage{background:transparent}
+#angles{position:absolute;z-index:3;top:6px;left:4px;background:#faf5eae8;padding:7px;border:1px solid #cbbca8;font-size:13px}
+#angles select,#angles button{font:inherit;background:transparent;border:1px solid #cbbca8;padding:6px;min-height:34px}
+#angles select{margin:0 5px}
+.label{width:33px;height:33px;min-height:0;border-radius:50%;padding:0;font-weight:600}
+#spaces{display:flex;flex-direction:column;gap:0}
+#spaces button{display:flex;justify-content:space-between;align-items:center;border:0;border-bottom:1px solid #ccbfad;background:transparent;min-height:36px;font-size:14px}
+#spaces button:after{content:attr(data-number)}
+#spaces button.hover{background:#dfd1bc}
+#spaces button[aria-pressed=true]{background:#262b24}
+#swatches{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:#594b40}
+#swatches:not(:empty){margin-top:12px}
+#swatches span:before{content:'';display:inline-block;width:13px;height:13px;background:var(--sample);margin-right:6px;vertical-align:-1px}
+.photo-controls button:disabled{opacity:.2;cursor:default}
+@media(min-width:781px){.stage{position:sticky;top:8px}#view{height:78svh}.tour-layout{grid-template-columns:minmax(0,1fr) 30%}}
+@media(max-width:780px){#angles{font-size:12px;left:0}.label{width:25px;height:25px}#spaces{flex-direction:row}#spaces button:after{display:none}}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>川办 · 锦筵 | 空间导览</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;color:#25241e;background:#eee8dc;font:15px system-ui,sans-serif}header{background:#321d17;color:#fff5df;padding:19px 4vw;display:flex;justify-content:space-between;gap:12px;align-items:center}header a{color:inherit}main{padding:22px 4vw}h1{font:600 clamp(25px,4vw,45px) SimSun,serif;margin:0}nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button{min-height:40px;padding:4px 12px;border:1px solid #8e7868;color:#32251e;background:#f9f4e8;cursor:pointer}button[aria-pressed=true]{background:#622e22;color:white}.stage{background:#e9e2d4;min-width:0;position:relative}#view{height:clamp(360px,73svh,960px);touch-action:none}#view canvas{display:block;width:100%;height:100%}.plate{width:100%;display:block;max-height:75vh;object-fit:contain}footer{padding:12px 0;color:#634d40}.label{position:absolute;padding:3px 7px;background:#fff7e7e8;border:1px solid #9b7967;font-size:12px;pointer-events:none;transform:translate(-50%,-50%);white-space:nowrap}#status{margin:0;padding:10px;position:absolute;left:0;top:0;pointer-events:none}@media(max-width:650px){main{padding:12px}.label{font-size:10px}#view{height:55svh;min-height:330px}}
+</style>
+<link rel="preload" href="./surfaces/geometry-00.bin.gz" as="fetch" crossorigin fetchpriority="high">
+<link rel="preload" href="./surfaces/manifest.json" as="fetch" crossorigin fetchpriority="high">
+<link rel="modulepreload" href="./vendor/build/three.module.min.js">
+<link rel="modulepreload" href="./vendor/examples/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="./review.js?v=load4">
+<link rel="modulepreload" href="./cameras.js?v=3">
+<link rel="modulepreload" href="./layers.js">
+<link rel="modulepreload" href="./section.js">
+<link rel="modulepreload" href="./zones.js?v=3">
+<link rel="stylesheet" href="./tour.css">
+<script type="importmap">{"imports":{"three":"./vendor/build/three.module.min.js"}}</script>
+<header><strong>川办 · 锦筵</strong><a href="./proposal-dec14.pdf" target="_blank" rel="noopener">12.14 方案 PDF ↗</a></header>
+<main><h1>空间导览</h1>
+<nav aria-label="审阅视图"><button data-panel="view" aria-pressed="true">三维模型</button><button data-panel="explode" aria-pressed="false">轴测爆炸图</button><button data-panel="public-guide" aria-pressed="false">公区机位</button><button data-panel="private-guide" aria-pressed="false">包间机位</button><button data-panel="plan" aria-pressed="false">原方案平面</button><button id="soft" aria-pressed="true">显示补建软装</button></nav>
+<section id="explode-controls" hidden aria-label="爆炸图控制">
+  <button id="explode-play" type="button">展开／收拢</button>
+  <label>展开程度 <input id="explode-amount" type="range" min="0" max="100" value="100"></label>
+  <span id="layers"></span><a href="./p4.png" target="_blank" rel="noopener">第 4 页分解图 ↗</a>
+</section>
+<div class="tour-layout">
+  <section class="stage"><div id="angles"><label>模型视角 <select id="scene"><option value="0">空间轴测</option></select></label><button id="reset">复位视角</button></div><div id="view" aria-label="横剖三维模型"></div><img loading="lazy" decoding="async" class="plate" id="plan" src="./p3.png" alt="方案平面布置图" hidden>
+    <div id="public-guide" class="guide" hidden><div class="guide-map"><img loading="lazy" decoding="async" src="./p7.png" alt="第 7 页公区机位图"><div class="pins"></div></div><div class="camera-list" aria-label="公区机位列表"></div></div>
+    <div id="private-guide" class="guide" hidden><div class="guide-map"><img loading="lazy" decoding="async" src="./p19.png" alt="第 19 页包间机位图"><div class="pins"></div></div><div class="camera-list" aria-label="包间机位列表"></div></div>
+    <p id="status" role="status">正在读取原 SketchUp 模型…</p></section>
+  <aside>
+    <strong>空间</strong>
+    <div class="space-detail"><h2 id="space-name"></h2><p id="space-note"></p><div id="swatches"></div></div>
+    <div id="photos">
+      <button id="photo-open" aria-label="放大效果图"><img id="photo" alt=""></button>
+      <div class="photo-controls"><button id="photo-prev" aria-label="上一张">←</button><span id="photo-count" aria-live="polite"></span><button id="photo-next" aria-label="下一张">→</button></div>
+    </div>
+  <nav id="spaces" aria-label="空间目录"></nav></aside>
+</div>
+<footer>轴测剖高 2500 mm　·　悬停预览材质，点击进入空间，左键绕按下点旋转，中键平移，双击空白返回总览。</footer>
+</main><script type="module" src="./review.js?v=load4"></script>
+<dialog id="photo-dialog" aria-label="大图预览"><button id="photo-close" aria-label="关闭大图">关闭</button><img id="photo-large" alt=""></dialog>
