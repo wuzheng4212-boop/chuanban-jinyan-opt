@@ -304,6 +304,7 @@ async function start(){
     }
     camera=c;controls.object=c;
     controls.maxPolarAngle=c===ortho?Math.PI*.49:Math.PI;
+    controls.rotateSpeed=c===ortho?.65:.35;
   }
   const angles=[['正面',0,1],['右侧',1,0],['背面',0,-1],['左侧',-1,0]];
   for(const [i,[name]] of angles.entries())get('scene').add(new Option(name+'轴测',-i-1));
@@ -363,35 +364,199 @@ async function start(){
   },true);
   controls.addEventListener('end',()=>{pivot=null;});
   canvas.addEventListener('pointercancel',()=>{pivot=null;});
-  let down;
+  let down, hoverQueued=0, lastMove=null;
   canvas.addEventListener('pointermove',e=>{
     if(e.pointerType!=='mouse'||panel!=='view'||active!==overview||camera!==ortho)return;
-    const space=e.buttons?null:roomAt(e);preview(space);canvas.style.cursor=space?'pointer':'grab';
+    if(e.buttons){preview(null);canvas.style.cursor='grabbing';return;}
+    lastMove=e;
+    if(!hoverQueued)hoverQueued=requestAnimationFrame(()=>{
+      hoverQueued=0;
+      if(!lastMove||panel!=='view'||active!==overview||camera!==ortho)return;
+      const space=roomAt(lastMove);preview(space);canvas.style.cursor=space?'pointer':'grab';
+    });
   });
   canvas.addEventListener('pointerleave',()=>preview(null));
   canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
   canvas.addEventListener('click',e=>{
-    if(!down||panel!=='view'||active!==overview||camera!==ortho||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
-    roomAt(e,true);
+    if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+    if(panel==='view'&&active===overview&&camera===ortho)roomAt(e,true);
+    else if(panel==='explode'){
+      const picked=pickExploded(e);
+      if(picked)showExplodeCallout(picked);
+      else hideExplodeCallout();
+    }
   });
   canvas.addEventListener('dblclick',e=>{if(panel==='view'&&!pick(e))select(overview,true);});
 
+  let calloutTarget=null;
+  const detailRT=new T.WebGLRenderTarget(320,220);
+  const detailCam=new T.OrthographicCamera(-130,130,90,-90,1,7000);
+  const detailPixels=new Uint8Array(320*220*4);
+  const detailScene=new T.Scene();
+  detailScene.background=new T.Color('#e9e2d4');
+  detailScene.add(new T.HemisphereLight('#fff4e3','#827369',2.25));
+  const detailLight=new T.DirectionalLight('#fff0d9',2.25);
+  detailLight.position.set(-650,900,300);
+  detailScene.add(detailLight);
+  function hideExplodeCallout(){
+    calloutTarget=null;
+    get('explode-callout').hidden=true;
+    get('callout-line').setAttribute('hidden','');
+  }
+  get('callout-close').onclick=hideExplodeCallout;
+  function pickExploded(e){
+    const rect=canvas.getBoundingClientRect();
+    const ndc=new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height);
+    let best=null;
+    for(const layer of exploded.layers){
+      if(!layer.visible)continue;
+      ray.setFromCamera(ndc,camera);
+      ray.ray.origin.y-=layer.offset.value;
+      const targets=layer.meshes.filter(m=>m.mesh.visible).map(m=>m.mesh);
+      const hits=ray.intersectObjects(targets,false);
+      for(const hit of hits){
+        if(!clips.slice(1).every(p=>p.distanceToPoint(hit.point)>=-.01))continue;
+        if(!best||hit.distance<best.hit.distance){
+          const explodedPoint=hit.point.clone();
+          explodedPoint.y+=layer.offset.value;
+          best={hit,layer,explodedPoint};
+        }
+        break;
+      }
+    }
+    return best;
+  }
+  const srgbLUT=Uint8ClampedArray.from({length:256},(_,i)=>Math.round(Math.pow(i/255,1/2.2)*255));
+  function renderCalloutPreview(hit,layer){
+    const entry=layer.meshes.find(m=>m.mesh===hit.object);
+    const baseMat=(entry?.original||hit.object.material).clone();
+    baseMat.clippingPlanes=[];
+    const solo=new T.Mesh(hit.object.geometry,baseMat);
+    hit.object.updateWorldMatrix(true,false);
+    solo.matrixAutoUpdate=false;
+    solo.matrix.copy(hit.object.matrixWorld);
+    if(hit.object.isInstancedMesh&&hit.instanceId!==undefined){
+      const instM=new T.Matrix4();
+      hit.object.getMatrixAt(hit.instanceId,instM);
+      solo.matrix.multiply(instM);
+    }
+    solo.updateMatrixWorld(true);
+    detailScene.add(solo);
+    const box=new T.Box3().setFromObject(solo);
+    const center=box.getCenter(new T.Vector3());
+    const size=box.getSize(new T.Vector3());
+    const span=Math.max(size.x,size.y,size.z,18);
+    const aspect=320/220, halfH=span*0.72, halfW=halfH*aspect;
+    detailCam.left=-halfW;detailCam.right=halfW;detailCam.top=halfH;detailCam.bottom=-halfH;
+    detailCam.updateProjectionMatrix();
+    const dir=camera.position.clone().sub(controls.target).normalize();
+    detailCam.position.copy(center).addScaledVector(dir,1200);
+    detailCam.lookAt(center);
+    detailCam.updateMatrixWorld();
+    const prevTarget=renderer.getRenderTarget();
+    renderer.setRenderTarget(detailRT);
+    renderer.clear();
+    renderer.render(detailScene,detailCam);
+    renderer.readRenderTargetPixels(detailRT,0,0,320,220,detailPixels);
+    renderer.setRenderTarget(prevTarget);
+    detailScene.remove(solo);
+    baseMat.dispose();
+    const cv=get('callout-canvas');
+    const ctx=cv.getContext('2d');
+    const img=ctx.createImageData(320,220);
+    for(let y=0;y<220;y++){
+      const srcRow=(219-y)*320*4, dstRow=y*320*4;
+      for(let x=0;x<320*4;x+=4){
+        img.data[dstRow+x]=srgbLUT[detailPixels[srcRow+x]];
+        img.data[dstRow+x+1]=srgbLUT[detailPixels[srcRow+x+1]];
+        img.data[dstRow+x+2]=srgbLUT[detailPixels[srcRow+x+2]];
+        img.data[dstRow+x+3]=255;
+      }
+    }
+    ctx.putImageData(img,0,0);
+  }
+  function showExplodeCallout({hit,layer,explodedPoint}){
+    calloutTarget=explodedPoint;
+    const x=hit.point.x+9575,y=5600-hit.point.z;
+    let space=spaces.find(s=>maskMap.contains(s,x,y));
+    if(!space){
+      let minD=Infinity;
+      for(const s of spaces){
+        const d=Math.hypot(x-s.point[0],y-s.point[1]);
+        if(d<minD){minD=d;space=s;}
+      }
+    }
+    const title=layer.name+' · '+space.name;
+    get('callout-title').textContent=title;
+    renderCalloutPreview(hit,layer);
+    get('callout-canvas-btn').onclick=()=>{
+      const large=get('photo-large');
+      large.src=get('callout-canvas').toDataURL('image/png');
+      large.alt=title+' · 构件局部放大';
+      get('photo-dialog').showModal();
+    };
+    const wrap=get('callout-photo-wrap');
+    if(space.photos.length){
+      const pIdx=nearestPhoto(space,x,y);
+      const [file,ptitle]=space.photos[pIdx];
+      get('callout-photo').src='./gallery/'+file+'.webp';
+      get('callout-photo').alt=ptitle;
+      get('callout-photo-cap').textContent=ptitle;
+      get('callout-photo-btn').onclick=()=>{
+        select(space,false,pIdx);
+        get('photo-dialog').showModal();
+        refreshPhoto();
+      };
+      wrap.hidden=false;
+      get('callout-note').textContent=space.note;
+    }else{
+      wrap.hidden=true;
+      get('callout-note').textContent=space.note;
+    }
+    get('explode-callout').hidden=false;
+    updateCalloutLine();
+  }
+  function updateCalloutLine(){
+    const svg=get('callout-line');
+    const card=get('explode-callout');
+    if(!calloutTarget||panel!=='explode'||card.hidden){svg.setAttribute('hidden','');return;}
+    const q=calloutTarget.clone().project(camera);
+    if(Math.abs(q.x)>1.05||Math.abs(q.y)>1.05){svg.setAttribute('hidden','');return;}
+    const w=mount.clientWidth,h=mount.clientHeight;
+    const x1=(q.x+1)*0.5*w, y1=(1-q.y)*0.5*h;
+    const stageRect=mount.parentElement.getBoundingClientRect();
+    const cardRect=card.getBoundingClientRect();
+    const x2=cardRect.left-stageRect.left;
+    const y2=cardRect.top-stageRect.top+cardRect.height*0.5;
+    const line=svg.querySelector('line'), dot=svg.querySelector('circle');
+    line.setAttribute('x1',x1.toFixed(1));line.setAttribute('y1',y1.toFixed(1));
+    line.setAttribute('x2',x2.toFixed(1));line.setAttribute('y2',y2.toFixed(1));
+    dot.setAttribute('cx',x1.toFixed(1));dot.setAttribute('cy',y1.toFixed(1));
+    svg.removeAttribute('hidden');
+  }
+
+  let drawQueued=0;
+  function scheduleDraw(){
+    if(!drawQueued)drawQueued=requestAnimationFrame(()=>{drawQueued=0;draw();});
+  }
+  const tmpDir=new T.Vector3(), tmpProj=new T.Vector3();
   function draw(){
     if(mount.hidden || !mount.clientWidth)return;
-    const dir=camera.position.clone().sub(controls.target).normalize();
-    const straight=Math.max(Math.abs(dir.x),Math.abs(dir.z));
+    tmpDir.copy(camera.position).sub(controls.target).normalize();
+    const straight=Math.max(Math.abs(tmpDir.x),Math.abs(tmpDir.z));
     const facing=maskMap.uniforms.facing.value;
     facing.set(0,0);
     if(isolated&&straight>.44){
-      if(Math.abs(dir.x)>Math.abs(dir.z)*1.45)facing.x=Math.sign(dir.x)*24;
-      else if(Math.abs(dir.z)>Math.abs(dir.x)*1.45)facing.y=-Math.sign(dir.z)*24;
-      else if(isolated===spaces[4]||isolated===spaces[12]||isolated===spaces[2])facing.set(dir.x,-dir.z).normalize().multiplyScalar(24);
+      if(Math.abs(tmpDir.x)>Math.abs(tmpDir.z)*1.45)facing.x=Math.sign(tmpDir.x)*24;
+      else if(Math.abs(tmpDir.z)>Math.abs(tmpDir.x)*1.45)facing.y=-Math.sign(tmpDir.z)*24;
+      else if(isolated===spaces[4]||isolated===spaces[12]||isolated===spaces[2])facing.set(tmpDir.x,-tmpDir.z).normalize().multiplyScalar(24);
     }
     renderer.render(scene,camera);
     for(const [label,p,space] of labels){
-      const q=p.clone().project(camera);label.hidden=panel!=='view'||active!==overview||camera!==ortho||Math.abs(q.x)>.91||Math.abs(q.y)>.92;
-      label.style.left=(q.x+1)*50+'%';label.style.top=(1-q.y)*50+'%';
+      tmpProj.copy(p).project(camera);label.hidden=panel!=='view'||active!==overview||camera!==ortho||Math.abs(tmpProj.x)>.91||Math.abs(tmpProj.y)>.92;
+      label.style.left=(tmpProj.x+1)*50+'%';label.style.top=(1-tmpProj.y)*50+'%';
     }
+    updateCalloutLine();
   }
   function reset(){
     controls.target.set(-50,15,-18);
@@ -427,36 +592,55 @@ async function start(){
     }
     animation=requestAnimationFrame(frame);
   };
-  new ResizeObserver(()=>{
+  function fitProjection(){
     if(!mount.clientWidth)return;
-    const aspect=mount.clientWidth/mount.clientHeight,half=Math.max(610,940/aspect);
+    const aspect=mount.clientWidth/mount.clientHeight;
+    const collapsed=document.body.classList.contains('aside-collapsed');
+    const half=collapsed?Math.max(510,840/aspect):Math.max(610,940/aspect);
     ortho.left=-half*aspect;ortho.right=half*aspect;ortho.top=half;ortho.bottom=-half;
     ortho.updateProjectionMatrix();perspective.aspect=aspect;perspective.updateProjectionMatrix();
     camera.updateProjectionMatrix();renderer.setSize(mount.clientWidth,mount.clientHeight,false);draw();
-  }).observe(mount);
+  }
+  new ResizeObserver(fitProjection).observe(mount);
+  get('toggle-aside').onclick=()=>{
+    const collapsed=document.body.classList.toggle('aside-collapsed');
+    const btn=get('toggle-aside');
+    btn.setAttribute('aria-expanded',String(!collapsed));
+    btn.textContent=collapsed?'⇤ 展开面板':'收起面板 ⇥';
+    btn.title=collapsed?'展开右侧空间面板':'收起右侧空间面板';
+    fitProjection();
+  };
   controls.addEventListener('change',()=>{
     if(pivot){
       const shift=pivot.point.clone().sub(camera.localToWorld(pivot.local.clone()));
       camera.position.add(shift);controls.target.add(shift);
     }
-    draw();
+    scheduleDraw();
   });
   controls.addEventListener('start',()=>cancelAnimationFrame(animation));
   get('reset').onclick=()=>{if(panel==='explode')explodeFrame();else select(overview,true);};
   get('soft').onclick=()=>{showSoft=!showSoft;syncSoft();draw();};
-  let explosionValue=1, explodeAnimation=0;
+  let explosionValue=1, explodeGap=Number(get('explode-gap').value)||260, explodeAnimation=0;
   function explodeFrame(){
     cancelAnimationFrame(animation);
-    controls.target.set(0,Math.max(80,explosionValue*490),0);
+    const totalH=explosionValue*explodeGap*5;
+    controls.target.set(0,Math.max(80,totalH*0.52),0);
     camera.position.copy(controls.target).add(new T.Vector3(1330,900,1520));
-    camera.zoom=.67;camera.updateProjectionMatrix();controls.update();draw();
+    camera.zoom=Math.min(.68,780/Math.max(1050,totalH+420));
+    camera.updateProjectionMatrix();controls.update();draw();
   }
   function spread(value){
     explosionValue=value;
     get('explode-amount').value=Math.round(value*100);
-    exploded.update(value,true);draw();
+    exploded.update(value,true,explodeGap);draw();
   }
   get('explode-amount').oninput=event=>{cancelAnimationFrame(explodeAnimation);spread(Number(event.target.value)/100);};
+  get('explode-gap').oninput=event=>{
+    cancelAnimationFrame(explodeAnimation);
+    explodeGap=Number(event.target.value);
+    spread(explosionValue);
+    explodeFrame();
+  };
   get('explode-play').onclick=()=>{
     cancelAnimationFrame(explodeAnimation);
     const from=explosionValue,to=from>.5?0:1,start=performance.now();
@@ -475,8 +659,9 @@ async function start(){
   }
   updateMode=(deferCaps=false)=>{
     cancelAnimationFrame(explodeAnimation);
-    if(panel==='explode'){useCamera(ortho);clearSection();syncSoft();exploded.update(explosionValue,true);explodeFrame();}
-    else if(panel==='view'){exploded.update(0,false);focusSpace(active,null,deferCaps);}
+    if(panel==='explode'){useCamera(ortho);clearSection();syncSoft();exploded.update(explosionValue,true,explodeGap);explodeFrame();}
+    else if(panel==='view'){hideExplodeCallout();exploded.update(0,false,explodeGap);focusSpace(active,null,deferCaps);}
+    else{hideExplodeCallout();}
   };
   reset();
   updateMode(true);

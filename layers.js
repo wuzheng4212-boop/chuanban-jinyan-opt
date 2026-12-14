@@ -43,13 +43,14 @@ export function createLayers(root,soft,cut,sourceMaterials){
       animatedMaterials.push(mat);
     }
     mesh.frustumCulled=false;
+    mesh.userData.layer=layer;
     layer.meshes.push({mesh,added,original,animated:materialCache.get(key)});
     if(!added)mesh.visible=(mesh.userData.mask & sectionMask)!==0n;
   });
 
-  function update(value,exploded){
+  function update(value,exploded,gap=260){
     for(const layer of layers){
-      layer.offset.value=value*layer.index*172;
+      layer.offset.value=value*layer.index*gap;
       for(const {mesh,added,original,animated} of layer.meshes){
         mesh.material=exploded?animated:original;
         mesh.visible=exploded ? layer.visible : added || Boolean(mesh.userData.mask & sectionMask);

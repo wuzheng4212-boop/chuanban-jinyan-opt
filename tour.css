@@ -43,3 +43,24 @@ button:focus-visible{outline:2px solid #9a462a;outline-offset:2px}
 .photo-controls button:disabled{opacity:.2;cursor:default}
 @media(min-width:781px){.stage{position:sticky;top:8px}#view{height:78svh}.tour-layout{grid-template-columns:minmax(0,1fr) 30%}}
 @media(max-width:780px){#angles{font-size:12px;left:0}.label{width:25px;height:25px}#spaces{flex-direction:row}#spaces button:after{display:none}}
+#toggle-aside{position:absolute;z-index:4;top:6px;right:6px;min-height:34px;padding:4px 10px;background:#faf5eae8;border:1px solid #cbbca8;font-size:13px}
+body.aside-collapsed .tour-layout{grid-template-columns:1fr}
+body.aside-collapsed .tour-layout>aside{display:none}
+body.aside-collapsed #view{height:82svh}
+@media(max-width:780px){#toggle-aside{display:none}}
+#callout-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+#callout-line line{stroke:#1c6fb8;stroke-width:2;stroke-dasharray:4 3}
+#callout-line circle{fill:#1c6fb8;stroke:#fff;stroke-width:1.5}
+#explode-callout{position:absolute;z-index:5;right:16px;top:50%;transform:translateY(-50%);width:min(440px,calc(100% - 32px));background:#fcf8efee;border:1px solid #8e7868;box-shadow:0 8px 24px #251a1228;padding:10px}
+#explode-callout header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 0 6px;border-bottom:1px solid #d5c7b4;background:transparent;color:#32251e}
+#callout-close{min-height:28px;padding:0 8px;border:1px solid #cbbca8;background:#f9f4e8;font-size:16px;line-height:1}
+.callout-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.callout-grid:has(#callout-photo-wrap[hidden]){grid-template-columns:1fr}
+.callout-grid figure{margin:0}
+.callout-grid figcaption{font-size:12px;color:#594b40;margin-top:4px}
+#callout-canvas-btn{width:100%;padding:0;border:1px solid #d5c7b4;background:#e9e2d4;cursor:zoom-in;display:block;min-height:0}
+#callout-canvas{width:100%;height:auto;display:block}
+#callout-photo-btn{width:100%;padding:0;border:1px solid #d5c7b4;background:#38251e;cursor:zoom-in;display:block;min-height:0}
+#callout-photo{width:100%;aspect-ratio:320/220;object-fit:cover;display:block}
+#callout-note{margin:6px 0 0;font-size:12px;color:#665345;line-height:1.4}
+@media(max-width:780px){#explode-callout{left:8px;right:8px;width:auto}.callout-grid{grid-template-columns:1fr 1fr}}

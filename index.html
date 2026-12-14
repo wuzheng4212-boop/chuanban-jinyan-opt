@@ -12,12 +12,12 @@
 <link rel="preload" href="./surfaces/manifest.json" as="fetch" crossorigin fetchpriority="high">
 <link rel="modulepreload" href="./vendor/build/three.module.min.js">
 <link rel="modulepreload" href="./vendor/examples/jsm/controls/OrbitControls.js">
-<link rel="modulepreload" href="./review.js?v=load4">
+<link rel="modulepreload" href="./review.js?v=v2">
 <link rel="modulepreload" href="./cameras.js?v=3">
 <link rel="modulepreload" href="./layers.js">
 <link rel="modulepreload" href="./section.js">
 <link rel="modulepreload" href="./zones.js?v=3">
-<link rel="stylesheet" href="./tour.css">
+<link rel="stylesheet" href="./tour.css?v=v2">
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.min.js"}}</script>
 <header><strong>川办 · 锦筵</strong><a href="./proposal-dec14.pdf" target="_blank" rel="noopener">12.14 方案 PDF ↗</a></header>
 <main><h1>空间导览</h1>
@@ -25,10 +25,11 @@
 <section id="explode-controls" hidden aria-label="爆炸图控制">
   <button id="explode-play" type="button">展开／收拢</button>
   <label>展开程度 <input id="explode-amount" type="range" min="0" max="100" value="100"></label>
+  <label>层间距 <input id="explode-gap" type="range" min="140" max="420" value="260"></label>
   <span id="layers"></span><a href="./p4.png" target="_blank" rel="noopener">第 4 页分解图 ↗</a>
 </section>
 <div class="tour-layout">
-  <section class="stage"><div id="angles"><label>模型视角 <select id="scene"><option value="0">空间轴测</option></select></label><button id="reset">复位视角</button></div><div id="view" aria-label="横剖三维模型"></div><img loading="lazy" decoding="async" class="plate" id="plan" src="./p3.png" alt="方案平面布置图" hidden>
+  <section class="stage"><div id="angles"><label>模型视角 <select id="scene"><option value="0">空间轴测</option></select></label><button id="reset">复位视角</button></div><button id="toggle-aside" type="button" aria-expanded="true" title="收起右侧空间面板">收起面板 ⇥</button><div id="view" aria-label="横剖三维模型"></div><svg id="callout-line" hidden aria-hidden="true"><line x1="0" y1="0" x2="0" y2="0"/><circle cx="0" cy="0" r="4.5"/></svg><aside id="explode-callout" hidden aria-label="构件局部放大"><header><strong id="callout-title"></strong><button id="callout-close" type="button" aria-label="关闭局部放大">×</button></header><div class="callout-grid"><figure><button id="callout-canvas-btn" type="button" aria-label="放大构件局部图"><canvas id="callout-canvas" width="320" height="220"></canvas></button><figcaption>构件局部放大</figcaption></figure><figure id="callout-photo-wrap" hidden><button id="callout-photo-btn" type="button" aria-label="放大此部位效果图"><img id="callout-photo" alt=""></button><figcaption id="callout-photo-cap"></figcaption></figure></div><p id="callout-note"></p></aside><img loading="lazy" decoding="async" class="plate" id="plan" src="./p3.png" alt="方案平面布置图" hidden>
     <div id="public-guide" class="guide" hidden><div class="guide-map"><img loading="lazy" decoding="async" src="./p7.png" alt="第 7 页公区机位图"><div class="pins"></div></div><div class="camera-list" aria-label="公区机位列表"></div></div>
     <div id="private-guide" class="guide" hidden><div class="guide-map"><img loading="lazy" decoding="async" src="./p19.png" alt="第 19 页包间机位图"><div class="pins"></div></div><div class="camera-list" aria-label="包间机位列表"></div></div>
     <p id="status" role="status">正在读取原 SketchUp 模型…</p></section>
@@ -42,5 +43,5 @@
   <nav id="spaces" aria-label="空间目录"></nav></aside>
 </div>
 <footer>轴测剖高 2500 mm　·　悬停预览材质，点击进入空间，左键绕按下点旋转，中键平移，双击空白返回总览。</footer>
-</main><script type="module" src="./review.js?v=load4"></script>
+</main><script type="module" src="./review.js?v=v2"></script>
 <dialog id="photo-dialog" aria-label="大图预览"><button id="photo-close" aria-label="关闭大图">关闭</button><img id="photo-large" alt=""></dialog>
